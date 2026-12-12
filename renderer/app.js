@@ -138,6 +138,7 @@ function autoHtml() {
     else if (a.retry && n && a.nextRetryAt > Date.now()) parts.push(T.nextTry(fmtWhen(new Date(a.nextRetryAt))));
     if (a.note) parts.push(T.notes[a.note] || a.note);
     if (a.gaveUp) parts.push(T.gaveUp(a.gaveUp));
+    if (a.last && !a.running) parts.push(T.lastResumed(a.last.name, fmtWhen(new Date(a.last.at)), a.last));
     if (a.shutdown) parts.push(T.armed);
     status = `<div class="auto-status" title="${esc(names)}">${esc(parts.join(' · '))}</div>`;
   }
@@ -194,7 +195,7 @@ function advancedHtml() {
   return `
     <div class="adv">
       <div class="adv-head"><span>${T.sessions}</span><span>${esc(summary || T.last6h)}</span></div>
-      ${list.length ? list.map((s) => sessionRow(s, now)).join('') : `<div class="sess"><span class="t muted">${T.noSessions}</span></div>`}
+      ${list.length ? list.map((s) => sessionRow(s, now)).join('') : `<div class="sess" title="${esc(T.noSessionsTip)}"><span class="t muted">${T.noSessions}</span></div>`}
       ${pace.length ? `<div class="adv-head"><span>${T.consumption}</span><span></span></div>${pace.join('')}` : ''}
     </div>`;
 }

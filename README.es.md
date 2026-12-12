@@ -87,7 +87,10 @@ Los dos vienen apagados y los activás vos.
 **Reintentar c/N min.** Busca sesiones cuya última respuesta fue el error de tope de consumo (en las últimas 24 horas) y las retoma con `claude -p --resume <id>` desde la carpeta de la sesión. Si el widget ve que el tope sigue puesto, no gasta el intento. Una sesión que falla 6 veces se descarta.
 
 - **Experimental:** la detección tiene pruebas y se corrió contra registros reales, pero retomar de punta a punta una sesión cortada de verdad todavía no está verificado.
-- Las sesiones se retoman sin ventana, con tus permisos normales de Claude Code. Si una necesita una aprobación, se frena ahí. Podés pasar argumentos extra con `retryArgs` en `config.json`.
+- **Solo sesiones de Claude Code de esta PC.** Las conversaciones del chat de Claude y las que corren en la nube no dejan registro local: el widget no las ve ni las puede retomar.
+- Necesita el comando `claude` con su propia sesión iniciada (`claude auth login`), que es aparte de la app de escritorio y vence. Si falta, el widget lo avisa y no gasta intentos.
+- Si la sesión era de la app de escritorio, el trabajo retomado queda en su registro, pero la ventana de la app puede seguir mostrando el cartel del límite.
+- Las sesiones se retoman sin ventana, con el modo de permisos que tenían si era `auto` o `acceptEdits`; si no, con el normal. El modo que saltea todos los permisos nunca se hereda. Si una necesita una aprobación, se frena ahí y el widget lo indica. Podés pasar argumentos extra con `retryArgs` en `config.json`.
 
 **Apagar al terminar.** Ejecuta `shutdown /s /f`, que **cierra todos los programas abiertos sin guardar**. Se dispara solo cuando no queda ninguna sesión cortada, no se está retomando nada y ninguna sesión de Claude Code escribió algo durante el tiempo de silencio configurado (10 minutos por defecto). Tenés una cuenta regresiva de 60 segundos con un botón Cancelar, y la opción nunca se guarda: después de reiniciar vuelve apagada.
 

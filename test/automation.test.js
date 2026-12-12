@@ -66,7 +66,7 @@ test('un node.cmd plantado en la carpeta de la sesión no se ejecuta', { skip: p
 const { createAutomation } = require('../src/automation');
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
-function harness({ pendingScans, usage }) {
+function harness({ pendingScans, usage, loggedOut }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'medidor-retry-'));
   const logFile = path.join(dir, 'automation.log');
   let scans = 0;
@@ -80,6 +80,7 @@ function harness({ pendingScans, usage }) {
     t: () => ({}),
     onChange() {},
     logFile,
+    loggedOut,
     dryRun: true, // registra "retomando" pero no lanza Claude
     scan: () => {
       const pending = pendingScans(scans++);
@@ -118,5 +119,35 @@ test('si la sesión ya la retomó alguien antes de lanzarla, se omite', async ()
     await wait();
     assert.match(h.log(), /ya no estaba cortada, se omite/);
     assert.ok(!h.log().includes('retomando'));
+  } finally { h.done(); }
+});
+
+// ---- Permisos y sesión del comando claude ----
+const { resumeArgs } = require('../src/automation');
+
+test('al retomar se respeta el modo de permisos de la sesión, menos el que los saltea todos', () => {
+  const args = (permissionMode, extra) => resumeArgs({ id: 'abc12345', permissionMode }, 'seguí', extra);
+  assert.deepEqual(args('auto'), ['-p', 'seguí', '--resume', 'abc12345', '--permission-mode', 'auto']);
+  assert.deepEqual(args('acceptEdits').slice(-2), ['--permission-mode', 'acceptEdits']);
+  for (const m of ['bypassPermissions', 'default', null, 'auto --otra-cosa']) assert.ok(!args(m).includes('--permission-mode'), String(m));
+  // Lo que el usuario puso a mano en la configuración manda.
+  assert.deepEqual(args('auto', ['--permission-mode', 'plan']).slice(4), ['--permission-mode', 'plan']);
+});
+
+test('sin sesión iniciada en el comando claude avisa y no gasta el intento', async () => {
+  let out = true;
+  const h = harness({ pendingScans: () => [cut()], usage: usage(0), loggedOut: async () => out });
+  try {
+    await h.a.tick();
+    await wait();
+    assert.equal(h.a.snapshot().note, 'login');
+    assert.equal(h.a.snapshot().nextRetryAt, 0);
+    assert.ok(!h.log().includes('retomando'));
+
+    out = false; // el usuario inició sesión
+    await h.a.tick();
+    await wait();
+    assert.match(h.log(), /retomando abc12345/);
+    assert.equal(h.a.snapshot().note, '');
   } finally { h.done(); }
 });

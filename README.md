@@ -87,7 +87,10 @@ Both are off by default and are yours to turn on.
 **Retry every N min.** Looks for sessions whose last reply was the usage-limit error (within the last 24 hours) and resumes them with `claude -p --resume <id>` from the session's folder. If the widget can see the limit is still in place, it skips the attempt. A session that fails 6 times is dropped.
 
 - **Experimental:** the detection is covered by tests and has been run against real transcripts, but resuming a real cut-off session end to end has not been verified yet.
-- Resumed sessions run headless with your normal Claude Code permissions. If one needs an approval, it stops there. You can pass extra CLI arguments with `retryArgs` in `config.json`.
+- **Only Claude Code sessions on this PC.** Claude chat conversations and cloud sessions leave no local record, so the widget cannot see or resume them.
+- It needs the `claude` command signed in on its own (`claude auth login`); that sign-in is separate from the desktop app and it expires. If it is missing, the widget says so and spends no attempts.
+- For a desktop app session, the resumed work is saved to its transcript, but the app window may keep showing the limit card.
+- Resumed sessions run headless with the permission mode they had if it was `auto` or `acceptEdits`, and the normal one otherwise. The mode that skips all permissions is never inherited. If one needs an approval, it stops there and the widget says so. You can pass extra CLI arguments with `retryArgs` in `config.json`.
 
 **Shut down when done.** Runs `shutdown /s /f`, which **closes every open program without saving**. It triggers only when no cut-off session is left, nothing is being resumed, and no Claude Code session has written anything for the configured quiet time (10 minutes by default). You get a 60-second countdown with a Cancel button, and the setting is never saved: after a restart it is off again.
 

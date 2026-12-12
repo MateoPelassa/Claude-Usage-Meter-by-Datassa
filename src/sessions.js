@@ -53,7 +53,10 @@ const findLast = (arr, fn) => {
 // Resume una sesión a partir del final de su registro.
 function describe(file, st, sub, now, maxAgeMs) {
   const entries = tailEntries(file, st.size);
-  const lastAssistant = findLast(entries, (e) => e.type === 'assistant');
+  // Un intento sin sesión iniciada deja su propio error al final ("Login expired"). No es una respuesta: si contara,
+  // taparía el corte por tope y la sesión pasaría por terminada.
+  const authError = (e) => !!e.isApiErrorMessage && (e.error === 'authentication_failed' || e.apiErrorStatus === 401);
+  const lastAssistant = findLast(entries, (e) => e.type === 'assistant' && !authError(e));
   const lastMsg = findLast(entries, (e) => e.type === 'assistant' || e.type === 'user');
   // Cortada por tope: la última respuesta de Claude fue ese error. Se mira solo "assistant" porque después
   // del corte pueden quedar comandos locales (/compact) que no retoman el trabajo.
@@ -82,6 +85,8 @@ function describe(file, st, sub, now, maxAgeMs) {
   else status = 'done';
 
   const reset = lastAssistant?.quotaLimits?.resetsAt;
+  // Modo de permisos que eligió el usuario. Los reintentos del propio widget ("sdk-cli") no cuentan: no los eligió nadie.
+  const modeEntry = findLast(entries, (e) => e.permissionMode && e.entrypoint !== 'sdk-cli');
   return {
     id: lastMsg?.sessionId || path.basename(file, '.jsonl'),
     file,
@@ -92,9 +97,19 @@ function describe(file, st, sub, now, maxAgeMs) {
     activity,
     status,
     subagents: sub.active,
+    permissionMode: modeEntry?.permissionMode || null,
     limitType: limited ? lastAssistant.quotaLimits?.rateLimitType || null : null,
     limitResetsAt: limited && reset ? reset * 1000 : null,
   };
+}
+
+// Cuántas acciones se rechazaron por falta de permiso desde un momento dado. Al retomar sin ventana no hay a quién
+// preguntarle: la acción se rechaza, la sesión termina "bien" y el trabajo queda sin hacer.
+function deniedSince(file, since) {
+  try {
+    return tailEntries(file, fs.statSync(file).size)
+      .filter((e) => e.toolDenialKind && !['interrupted', 'cancelled'].includes(e.toolDenialKind) && Date.parse(e.timestamp) >= since).length;
+  } catch { return 0; }
 }
 
 // Los subagentes escriben en sus propios archivos mientras la sesión principal espera.
@@ -150,4 +165,4 @@ function scan({ maxAgeMs = 24 * 3600e3, now = Date.now(), dirs = roots() } = {})
   return { sessions, pending, lastActivity };
 }
 
-module.exports = { scan };
+module.exports = { deniedSince, scan };
